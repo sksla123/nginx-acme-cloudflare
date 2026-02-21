@@ -203,27 +203,139 @@ docker logs -f nginx-acme
 
 ## 🔑 Certificate Naming Convention
 
-| 유형          | 파일명                           |
-| ----------- | ----------------------------- |
-| Wildcard 포함 | `__.domain.com.fullchain.pem` |
-| Wildcard 포함 | `__.domain.com.key.pem`       |
-| 단일 도메인      | `domain.com.fullchain.pem`    |
-| 단일 도메인      | `domain.com.key.pem`          |
+`ACME_DOMAIN_SETS`는 **세미콜론(`;`)으로 구분된 “세트(Set)”들의 목록**입니다.
+각 세트 내부에서는 **공백으로 도메인들을 나열**합니다.
 
-예:
+* **세트 안에 `*.` 와일드카드가 하나라도 포함되면** → 파일명은 `__.{base-domain}` 규칙을 사용합니다.
+* **세트가 와일드카드 없이 단일 도메인만 포함하면** → 파일명은 `{domain}` 그대로 사용합니다.
+* 인증서는 각 세트의 **PRIMARY_DOMAIN(세트에서 첫 번째 도메인)** 기준으로 `--install-cert -d <PRIMARY_DOMAIN>`가 수행됩니다.
 
-```
+### ✅ 파일명 규칙 요약
+
+| 세트 유형                      | 파일명(prefix)        | 산출물                                                    |
+| -------------------------- | ------------------ | ------------------------------------------------------ |
+| Wildcard 포함 세트             | `__.{base-domain}` | `__.domain.com.fullchain.pem`, `__.domain.com.key.pem` |
+| Wildcard 미포함(단일/멀티 SAN) 세트 | `{PRIMARY_DOMAIN}` | `domain.com.fullchain.pem`, `domain.com.key.pem`       |
+
+> `base-domain`은 세트의 첫 도메인(Primary)에서 `*.`를 제거한 값입니다.
+> 예: `PRIMARY_DOMAIN=*.example.com` → `base-domain=example.com`
+
+---
+
+### 1) Single Set 예시 (Wildcard 포함)
+
+```bash
 ACME_DOMAIN_SETS="example.com *.example.com;"
 ```
 
-→
+→ 생성되는 파일:
 
-```
+```text
 ssl/__.example.com.fullchain.pem
 ssl/__.example.com.key.pem
 ```
 
 ---
+
+### 2) Single Set 예시 (Wildcard 없음, 단일 도메인)
+
+```bash
+ACME_DOMAIN_SETS="api.example.com;"
+```
+
+→ 생성되는 파일:
+
+```text
+ssl/api.example.com.fullchain.pem
+ssl/api.example.com.key.pem
+```
+
+---
+
+### 3) Single Set 예시 (Wildcard 없음, 멀티 SAN)
+
+세트 내부에 여러 도메인을 넣으면 **하나의 인증서에 SAN으로 묶여 발급**됩니다.
+이때 파일명은 **세트의 첫 도메인(PRIMARY_DOMAIN)** 기준입니다.
+
+```bash
+ACME_DOMAIN_SETS="api.example.com www.example.com;"
+```
+
+→ 생성되는 파일:
+
+```text
+ssl/api.example.com.fullchain.pem
+ssl/api.example.com.key.pem
+```
+
+---
+
+### 4) ✅ Multiple Sets 예시 (여러 세트를 한 번에)
+
+세미콜론으로 세트를 나누고, 각 세트 안에 필요한 도메인을 공백으로 넣습니다.
+
+```bash
+ACME_DOMAIN_SETS="\
+example.com *.example.com; \
+ddns.example.com *.ddns.example.com; \
+nb.example.com *.nb.example.com netbird.example.com; \
+api.example.com; \
+"
+```
+
+각 세트별 파일 산출 결과:
+
+1. `example.com *.example.com;`
+   →
+
+```text
+ssl/__.example.com.fullchain.pem
+ssl/__.example.com.key.pem
+```
+
+2. `ddns.example.com *.ddns.example.com;`
+   →
+
+```text
+ssl/__.ddns.example.com.fullchain.pem
+ssl/__.ddns.example.com.key.pem
+```
+
+3. `nb.example.com *.nb.example.com netbird.example.com;`
+
+* 와일드카드 포함 → `__.nb.example.com`으로 생성
+  →
+
+```text
+ssl/__.nb.example.com.fullchain.pem
+ssl/__.nb.example.com.key.pem
+```
+
+4. `api.example.com;`
+   →
+
+```text
+ssl/api.example.com.fullchain.pem
+ssl/api.example.com.key.pem
+```
+
+---
+
+### ⚠️ Important Notes (운영 시 주의)
+
+* 세트 내 **첫 번째 도메인이 PRIMARY_DOMAIN**이므로, 파일명/설치 기준이 됩니다.
+
+  * 예: `nb.example.com *.nb.example.com netbird.example.com;` → PRIMARY는 `nb.example.com`
+* 와일드카드를 쓰는 세트는 **Nginx 설정에서 항상 `__.base-domain` 파일을 참조**해야 합니다.
+* 도메인 세트 문자열은 공백/세미콜론을 포함하므로, **docker-compose에서는 따옴표로 감싸는 것을 권장**합니다.
+
+```yaml
+environment:
+  ACME_DOMAIN_SETS: "example.com *.example.com; api.example.com;"
+```
+
+---
+
 
 ## 🧩 Nginx Config Example
 
