@@ -1,0 +1,43 @@
+version: "3.9"
+
+services:
+  nginx-acme:
+    build:
+      context: ./build
+      dockerfile: Dockerfile
+    image: sksla-nginx-acme:v0.1
+    container_name: nginx-acme
+
+    ports:
+      - "80:80"
+      - "443:443"
+
+    environment:
+      ACME_DOMAIN_SETS: "jdev.us.kg *.jdev.us.kg; ddns.jdev.us.kg *.ddns.jdev.us.kg; nb.jdev.us.kg *.nb.jdev.us.kg netbird.jdev.us.kg;"
+      ACME_EMAIL: "pjy20168@gmail.com"
+      ACME_CA: "letsencrypt"
+      ACME_KEY_TYPE: "ec-256"
+      ACME_DNS_PROPAGATION_SECONDS: "120"
+      ACME_FORCE_REISSUE: "false"
+      ACME_FORCE_IPV4: "true"
+
+    volumes:
+      - ./nginx:/etc/nginx
+      - ./ssl:/etc/nginx/ssl
+      - ./acme:/root/.acme.sh
+
+    networks:
+      - ngx-net
+
+    secrets:
+      - cf_api_token
+
+    restart: always
+
+networks:
+  ngx-net:
+    external: true
+
+secrets:
+  cf_api_token:
+    file: ./secrets/cloudflare-api-token.txt

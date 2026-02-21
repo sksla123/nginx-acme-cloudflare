@@ -1,0 +1,34 @@
+# secrets (NEVER COMMIT)
+secrets/*.txt
+secrets/**/*.txt
+**/cloudflare-api-token*.txt
+
+# nginx config (managed in separate private repo)
+nginx/
+
+# ssl artifacts (private keys)
+ssl/
+nginx/ssl/
+**/*.key
+**/*.key.pem
+**/*.pem
+
+# acme.sh storage (contains account + cert metadata)
+acme/
+**/.acme.sh/
+
+# logs / temp
+*.log
+*.tmp
+*.swp
+.DS_Store
+
+# editor / ide
+.vscode/
+.idea/
+
+# env files
+.env
+.env.*
+
+.docker-compose.yaml
